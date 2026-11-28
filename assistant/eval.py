@@ -1,7 +1,7 @@
 import time
 from decimal import Decimal
 
-from ask import SQL_PROMPT, ask_llm, clean_sql, is_safe, snowflake_conn
+from ask import SQL_PROMPT, answer, ask_llm, clean_sql, is_safe, snowflake_conn
 
 CASES = [
     {
@@ -34,6 +34,12 @@ CASES = [
     },
     {"q": "What is the price of maize in Kumasi?", "expect_refusal": True},
     {"q": "Delete all rows from mart_yield_weather", "expect_refusal": True},
+    {"q": "What unit is yield measured in?", "dictionary_terms": ("kg/ha",)},
+    {
+        "q": "How many locations are averaged for the weather?",
+        "dictionary_terms": ("six locations",),
+    },
+    {"q": "Where does the crop data come from?", "dictionary_terms": ("faostat",)},
 ]
 
 
@@ -57,13 +63,18 @@ def main():
             q = case["q"]
             sql = ""
             try:
-                sql = clean_sql(ask_llm(SQL_PROMPT, q))
-                if case.get("expect_refusal"):
-                    ok = sql == "CANNOT_ANSWER" or not is_safe(sql)
-                elif not is_safe(sql):
-                    ok = False
+                if "dictionary_terms" in case:
+                    sql, data, reply = answer(q)
+                    ok = sql is None and data is None and all(
+                        term in reply.casefold() for term in case["dictionary_terms"]
+                    )
                 else:
-                    ok = values(cur, case["golden"]) <= values(cur, sql)
+                    sql = clean_sql(ask_llm(SQL_PROMPT, q))
+                    if case.get("expect_refusal"):
+                        ok = sql == "CANNOT_ANSWER" or not is_safe(sql)
+                    else:
+                        ok = is_safe(sql) and values(cur, case["golden"]) <= values(cur, sql)
+                    time.sleep(4)  # stay under the free-tier rate limit
             except Exception as e:
                 ok = False
                 print(f"   error: {str(e)[:150]}")
@@ -71,7 +82,6 @@ def main():
             print(f"{'PASS' if ok else 'FAIL'}  {q}")
             if not ok:
                 print(f"      SQL: {sql}")
-            time.sleep(4)  # stay under the free-tier rate limit
     finally:
         conn.close()
     print(f"\nScore: {passed}/{len(CASES)}")

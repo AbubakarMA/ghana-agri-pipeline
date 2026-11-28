@@ -1,5 +1,6 @@
 import os
 import re
+from pathlib import Path
 
 import snowflake.connector
 from dotenv import load_dotenv
@@ -8,9 +9,11 @@ from openai import OpenAI
 load_dotenv()
 
 MODEL = os.getenv("LLM_MODEL", "llama-3.3-70b-versatile")
-client = OpenAI(
-    base_url=os.getenv("LLM_BASE_URL"),
-    api_key=os.getenv("LLM_API_KEY")
+DATA_DICTIONARY = Path(__file__).resolve().parents[1] / "docs" / "data_dictionary.md"
+DICTIONARY_TOPICS = (
+    (r"what unit is yield measured in|what (?:is the )?yield unit", "yield_per_ha:"),
+    (r"how many (?:weather )?locations (?:are averaged(?: for (?:the )?weather)?|are used for (?:the )?weather)", "Weather is an average"),
+    (r"where does (?:the )?crop data come from|what is the source of (?:the )?crop data", "Crops:"),
 )
 
 SCHEMA_DOC = """
@@ -63,6 +66,10 @@ def snowflake_conn():
 
 
 def ask_llm(system, user):
+    client = OpenAI(
+        base_url=os.getenv("LLM_BASE_URL"),
+        api_key=os.getenv("LLM_API_KEY"),
+    )
     resp = client.chat.completions.create(
         model=MODEL,
         messages=[
@@ -87,7 +94,22 @@ def is_safe(sql):
     return not FORBIDDEN.search(sql)
 
 
+def dictionary_answer(question):
+    normalized = " ".join(question.lower().split()).rstrip("?.")
+    for pattern, entry in DICTIONARY_TOPICS:
+        if re.fullmatch(pattern, normalized):
+            text = DATA_DICTIONARY.read_text(encoding="utf-8")
+            bullet = re.search(rf"^- {re.escape(entry)}[^\n]*(?:\n  [^\n]+)*", text, re.MULTILINE)
+            if bullet:
+                return " ".join(bullet.group()[2:].split())
+    return None
+
+
 def answer(question):
+    entry = dictionary_answer(question)
+    if entry is not None:
+        return None, None, entry
+
     sql = clean_sql(ask_llm(SQL_PROMPT, question))
     if sql == "CANNOT_ANSWER":
         return None, None, "I can't answer that from the data I have."

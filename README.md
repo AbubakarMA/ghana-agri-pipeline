@@ -87,9 +87,10 @@ sql/             Snowflake setup scripts (no credentials)
 "golden" SQL queries, 2 refusal tests, and 3 questions answered from the data
 dictionary.
 
-Run on 2026-11-28 with `openai/gpt-oss-120b` on Groq's free tier:
-**11/11 passed** (1 run of the 11-case set; an earlier 8-case version passed 8/8
-on each of 3 runs).
+The table records the original run on 2026-11-28 with `openai/gpt-oss-120b` on
+Groq's free tier. That run reported **11/11 passed**. An earlier 8-case version
+passed 8/8 on each of three runs. The checked-in evaluator now includes all
+11 cases. A new live run of this revision is pending.
 
 | Test                                                               | Result         |
 | ------------------------------------------------------------------ | -------------- |
@@ -119,7 +120,7 @@ the golden values appear anywhere in the result. Eleven cases is a small sample.
 
 ## Known limitations
 
-- Retrieval matches words, not meaning, so a question that says 'precipitation' won't find a note that says 'rainfall.
+- Dictionary answers use keyword patterns for yield units, weather coverage, and crop provenance.
 - Weather is the average of six locations, not the exact crop-growing areas.
 - There are only 35 yearly data points, and yields rise over time with farming
   practice, so any yield and weather relationship here is descriptive, not causal.
