@@ -1,0 +1,21 @@
+version: 2
+
+models:
+  - name: mart_weather_yearly
+    columns:
+      - name: year
+        data_tests:
+          - not_null
+          - unique
+      - name: avg_rainfall_mm
+        data_tests:
+          - not_null
+
+  - name: mart_yield_weather
+    columns:
+      - name: item
+        data_tests:
+          - not_null
+      - name: year
+        data_tests:
+          - not_null
