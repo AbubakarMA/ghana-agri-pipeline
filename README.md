@@ -90,7 +90,7 @@ dictionary.
 The table records the original run on 2026-11-28 with `openai/gpt-oss-120b` on
 Groq's free tier. That run reported **11/11 passed**. An earlier 8-case version
 passed 8/8 on each of three runs. The checked-in evaluator now includes all
-11 cases. A new live run of this revision is pending.
+11 cases.
 
 | Test                                                               | Result         |
 | ------------------------------------------------------------------ | -------------- |
