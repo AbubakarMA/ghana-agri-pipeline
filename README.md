@@ -156,6 +156,6 @@ You need an AWS account with an S3 bucket, a Snowflake account, and a free LLM A
 
 ## Security notes
 
-Credentials live in `.env` and in a key file outside the repository, both ignored
-by git. The Snowflake roles used by dbt and by the assistant are separate, and the
-assistant's role is read-only.
+- Credentials live in `.env` and in a key file outside the repo, both ignored by git.
+- dbt and the assistant use separate Snowflake users with key-pair login; the assistant's role is read-only.
+- Before publishing I rotated the AWS access key, removed unused roles and integrations, and scanned the git history for secrets.
