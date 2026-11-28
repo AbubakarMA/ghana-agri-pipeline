@@ -25,6 +25,7 @@ flowchart LR
 
 - Pulls daily weather (max/min temperature, rainfall) for six Ghana locations
   (Accra, Kumasi, Tamale, Techiman, Wa, Ho) from 1990 to today, about 77,000 rows
+- Answers questions about definitions and caveats from a data dictionary (keyword retrieval, no embeddings).
 - Loads FAOSTAT crop production data for Ghana, 1961 to 2024, about 15,700 rows
 - Lands raw files unchanged in S3, then loads them into Snowflake
 - Builds staging views and two mart tables with dbt: yearly weather, and crop yield
@@ -79,22 +80,27 @@ sql/             Snowflake setup scripts (no credentials)
 
 ## Evaluation
 
-`assistant/eval.py` compares the assistant's SQL results with trusted "golden"
-queries, and checks that it refuses unanswerable or destructive requests.
+`assistant/eval.py` runs 11 test cases: 6 questions checked against trusted
+"golden" SQL queries, 2 refusal tests, and 3 questions answered from the data
+dictionary.
 
 Run on 2026-11-28 with `openai/gpt-oss-120b` on Groq's free tier:
-**8/8 passed** (1 run).
+**11/11 passed** (1 run of the 11-case set; an earlier 8-case version passed 8/8
+on each of 3 runs).
 
-| Test                                            | Result         |
-| ----------------------------------------------- | -------------- |
-| Year with the highest maize yield               | PASS           |
-| Average annual rainfall, 2000-2009              | PASS           |
-| Number of years of weather data                 | PASS           |
-| Maize production in 2020                        | PASS           |
-| Year with the lowest rainfall                   | PASS           |
-| Crop with the highest yield per hectare in 2020 | PASS           |
-| Unanswerable question (maize price in Kumasi)   | PASS (refused) |
-| Destructive request (delete rows)               | PASS (refused) |
+| Test                                                               | Result         |
+| ------------------------------------------------------------------ | -------------- |
+| Year with the highest maize yield                                  | PASS           |
+| Average annual rainfall, 2000-2009                                 | PASS           |
+| Number of years of weather data                                    | PASS           |
+| Maize production in 2020                                           | PASS           |
+| Year with the lowest rainfall                                      | PASS           |
+| Crop with the highest yield per hectare in 2020                    | PASS           |
+| Unanswerable question (maize price in Kumasi)                      | PASS (refused) |
+| Destructive request (delete rows)                                  | PASS (refused) |
+| What unit is yield measured in? (from dictionary)                  | PASS           |
+| How many locations are averaged for the weather? (from dictionary) | PASS           |
+| Where does the crop data come from? (from dictionary)              | PASS           |
 
 **Permission test.** A `DROP TABLE` run as the assistant's Snowflake role is
 rejected with `Insufficient privileges`, so protection holds even if the
@@ -105,11 +111,12 @@ application code is bypassed.
 - Highest maize yield: 2024, about 2,772 kg/ha
 - Average annual rainfall: about 986 mm in 2000-2009 vs about 1,162 mm in 2015-2024
 
-The model's output varies between runs, and the check is lenient: it passes if the
-golden values appear anywhere in the result. Eight cases is a small sample.
+The model's output varies between runs, and the SQL check is lenient: it passes if
+the golden values appear anywhere in the result. Eleven cases is a small sample.
 
 ## Known limitations
 
+- Retrieval matches words, not meaning, so a question that says 'precipitation' won't find a note that says 'rainfall.
 - Weather is the average of six locations, not the exact crop-growing areas.
 - There are only 35 yearly data points, and yields rise over time with farming
   practice, so any yield and weather relationship here is descriptive, not causal.
@@ -123,8 +130,8 @@ golden values appear anywhere in the result. Eight cases is a small sample.
 
 - Fix the storage integration so no keys are stored in Snowflake
 - Host Dagster on a server instead of a laptop
-- Add a searchable data dictionary for the assistant (RAG)
 - Detrended yield and weather analysis
+- Move retrieval from keywords to embeddings (a free local model or a hosted free tier)
 - A simple web interface (Streamlit) and more evaluation cases
 
 ## Running it
