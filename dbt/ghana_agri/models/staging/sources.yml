@@ -1,0 +1,9 @@
+version: 2
+
+sources:
+  - name: raw
+    database: ghana_agri
+    schema: raw
+    tables:
+      - name: raw_weather
+      - name: raw_crops

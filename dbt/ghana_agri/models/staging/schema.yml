@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: stg_weather
+    columns:
+      - name: region
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["accra", "kumasi", "tamale", "techiman", "wa", "ho"]
+      - name: obs_date
+        data_tests:
+          - not_null
+
+  - name: stg_crops
+    columns:
+      - name: area
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["Ghana"]
+      - name: element
+        data_tests:
+          - not_null
+      - name: year
+        data_tests:
+          - not_null
