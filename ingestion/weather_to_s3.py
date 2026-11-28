@@ -1,10 +1,12 @@
 import json
 import os
 import sys
+import time
 from datetime import date, timedelta
 
 import boto3
 import requests
+from botocore.exceptions import ClientError
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -22,7 +24,7 @@ API_URL = "https://archive-api.open-meteo.com/v1/archive"
 DAILY_VARS = "temperature_2m_max,temperature_2m_min,precipitation_sum"
 
 
-def fetch_weather(lat, lon, start, end):
+def fetch_weather(lat, lon, start, end, retries=5):
     params = {
         "latitude": lat,
         "longitude": lon,
@@ -31,9 +33,24 @@ def fetch_weather(lat, lon, start, end):
         "daily": DAILY_VARS,
         "timezone": "GMT",
     }
-    resp = requests.get(API_URL, params=params, timeout=30)
-    resp.raise_for_status()
-    return resp.json()
+    for attempt in range(1, retries + 1):
+        resp = requests.get(API_URL, params=params, timeout=60)
+        if resp.status_code == 429:
+            wait = 60 * attempt
+            print(f"Rate limited (429). Waiting {wait}s, retry {attempt}/{retries}...")
+            time.sleep(wait)
+            continue
+        resp.raise_for_status()
+        return resp.json()
+    raise RuntimeError("Still rate limited after retries. Try again later.")
+
+
+def already_uploaded(s3, bucket, key):
+    try:
+        s3.head_object(Bucket=bucket, Key=key)
+        return True
+    except ClientError:
+        return False
 
 
 def upload_json(s3, bucket, key, payload):
@@ -50,11 +67,15 @@ def main(start, end):
     s3 = boto3.client("s3", region_name=os.getenv("AWS_REGION"))
 
     for region, (lat, lon) in REGIONS.items():
+        key = f"raw/weather/region={region}/{start}_{end}.json"
+        if already_uploaded(s3, bucket, key):
+            print(f"Skipping {region}, already in S3")
+            continue
         data = fetch_weather(lat, lon, start, end)
         data["region"] = region
-        key = f"raw/weather/region={region}/{start}_{end}.json"
         upload_json(s3, bucket, key, data)
         print(f"Uploaded s3://{bucket}/{key}")
+        time.sleep(10)  # be polite to the free API
 
 
 if __name__ == "__main__":
