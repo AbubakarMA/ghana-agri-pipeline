@@ -7,6 +7,9 @@ tested against known answers.
 
 ## Architecture
 
+![Dagster asset graph](docs/dagster_assets.png)
+![Assistant answering questions](docs/assistant_demo.png)
+
 ```mermaid
 flowchart LR
     A[Open-Meteo API] --> C[Python ingestion]
